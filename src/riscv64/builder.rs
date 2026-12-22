@@ -387,6 +387,14 @@ impl Riscv64InstructionBuilder {
         self
     }
 
+    /// Generate add immediate word instruction (32-bit add, result sign-extended to 64 bits)
+    pub fn addiw(&mut self, rd: Register, rs1: Register, imm: i16) -> &mut Self {
+        let instr =
+            self.encode_i_type_tracked(opcodes::OP_IMM_32, rd, alu_funct3::ADD_SUB, rs1, imm);
+        self.push(instr);
+        self
+    }
+
     /// Generate subtract instruction
     pub fn sub(&mut self, rd: Register, rs1: Register, rs2: Register) -> &mut Self {
         let instr =
@@ -657,8 +665,8 @@ impl Riscv64InstructionBuilder {
     /// Load immediate value into register (handles large immediates)
     /// This is a common pseudo-instruction in RISC-V assembly
     pub fn li(&mut self, rd: Register, imm: i32) -> &mut Self {
-        // LUI loads the upper 20 bits, ADDI adds the lower 12 bits
-        let upper = (imm + 0x800) >> 12; // Round up if lower 12 bits are negative
+        // LUI loads the upper 20 bits, ADDIW adds the lower 12 bits
+        let upper = imm.wrapping_add(0x800) >> 12; // Round up if lower 12 bits are negative
         let lower = imm & 0xfff;
         if upper != 0 {
             self.lui(rd, upper as u32);
@@ -669,7 +677,9 @@ impl Riscv64InstructionBuilder {
             if upper == 0 {
                 self.addi(rd, super::reg::X0, lower as i16);
             } else {
-                self.addi(rd, rd, lower as i16);
+                // For 0x7ffff800..=0x7fffffff, upper wraps to 0x80000 and lui sign-extends it,
+                // so the add must be 32-bit to get the correct upper 32 bits
+                self.addiw(rd, rd, lower as i16);
             }
         }
         self

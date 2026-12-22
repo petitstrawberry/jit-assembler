@@ -1656,6 +1656,39 @@ fn test_binary_correctness_multiline_macro_comparison() {
 // Test li pseudo-instruction
 #[cfg(feature = "std")]
 #[test]
+fn test_addiw_instruction() {
+    let mut builder = Riscv64InstructionBuilder::new();
+    builder.addiw(reg::X1, reg::X2, 100);
+    builder.addiw(reg::X3, reg::X4, -1);
+    let instructions = builder.instructions().unwrap();
+    compare_instructions(&instructions, "addiw x1, x2, 100\naddiw x3, x4, -1\n");
+}
+
+#[test]
+fn test_li_boundary_immediates() {
+    // Around the values where rounding up the upper 20 bits overflows i32
+    for imm in [
+        0x7ffff7ff,
+        0x7ffff800,
+        0x7ffff801,
+        0x7fffffff,
+        i32::MIN,
+        i32::MIN + 1,
+        0x800,
+        0xfff,
+        0x1000,
+        -1,
+        -2049,
+        -4096,
+    ] {
+        let mut builder = Riscv64InstructionBuilder::new();
+        builder.li(reg::X1, imm);
+        let instructions = builder.instructions().unwrap();
+        compare_instructions(&instructions, &format!("li x1, {}\n", imm));
+    }
+}
+
+#[test]
 fn test_li_pseudo_instruction() {
     // Test li with imm=0 (should generate "addi rd, x0, 0", not "addi rd, rd, 0")
     let mut builder = Riscv64InstructionBuilder::new();
@@ -1691,13 +1724,13 @@ fn test_li_pseudo_instruction() {
     let instructions = builder.instructions().unwrap();
     compare_instruction(instructions[0], "addi x3, x0, -50\n");
 
-    // Test li with large immediate requiring lui+addi
+    // Test li with large immediate requiring lui+addiw
     let mut builder = Riscv64InstructionBuilder::new();
     builder.li(reg::X4, 0x12345678);
     let instructions = builder.instructions().unwrap();
-    // Large immediates should use lui followed by addi
+    // Large immediates should use lui followed by addiw
     assert_eq!(instructions.len(), 2);
-    compare_instructions(&instructions, "lui x4, 0x12345\naddi x4, x4, 0x678\n");
+    compare_instructions(&instructions, "lui x4, 0x12345\naddiw x4, x4, 0x678\n");
 
     // Test li with max 12-bit immediate (fits in single addi)
     let mut builder = Riscv64InstructionBuilder::new();
