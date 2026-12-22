@@ -133,6 +133,6 @@ fn demonstrate_with_register_tracking() {
     // You can still access the instructions
     println!(
         "\nFinal instruction count: {}",
-        combined.instructions().unwrap().len()
+        combined.instructions().len()
     );
 }
